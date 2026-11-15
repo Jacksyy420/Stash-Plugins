@@ -27,14 +27,10 @@
   const DEFAULT_COLORS = { enabled: "#FFD700", disabled: "#dc3545" }; // gold / red
   let switchOn = false;
   const ready = {}; // Scope-ID -> { container, promise }
-  let lastActiveId = null;
   let toolbar = null;
-  let searchInput = null;
-  let countEl = null;
   let currentScope = null; // scope the toolbar is currently aligned to
   let rafId = 0;
   let settleUntil = 0;
-  let query = ""; // current search term (not stored)
   let sortMode = "default"; // "default" | "asc" | "desc" | "enabled" | "disabled" (stored)
   try {
     const saved = localStorage.getItem(SORT_KEY);
@@ -120,9 +116,13 @@
     return groupKey(group.firstElementChild || group);
   }
 
+  // true = collapsed, false = expanded, undefined = no preference (keep Stash's own default)
   function isCollapsed(key) {
     if (key in sessionState) return sessionState[key];
-    if (mode === "remember") return !!loadState()[key];
+    if (mode === "remember") {
+      const saved = loadState()[key];
+      return typeof saved === "boolean" ? saved : undefined;
+    }
     return mode === "collapsed";
   }
 
@@ -130,19 +130,18 @@
     sessionState[key] = collapsed;
     if (mode === "remember") {
       const s = loadState();
-      if (collapsed) s[key] = true;
-      else delete s[key];
+      s[key] = collapsed;
       saveState(s);
     }
   }
 
   function clearSession(sc) {
     Object.keys(sessionState).forEach((k) => {
-      if (k.startsWith(TASKS.prefix) === sc.native) delete sessionState[k];
+      if (k.startsWith(TASKS.prefix) === (sc.id === "tasks")) delete sessionState[k];
     });
   }
 
-  // ---- Bereiche (Scopes) -------------------------------------------------
+  // ---- Scopes ------------------------------------------------------------
 
   // Heading that is exactly "Plugins" (not "Installed Plugins"). It may sit inside
   // or just above the tab content, so the surrounding area is searched.
@@ -202,7 +201,6 @@
     if (pluginsPane) {
       out.push({
         id: "plugins",
-        native: false, // own collapse mechanism
         prefix: "",
         pane: pluginsPane,
         container: pluginsPane,
@@ -217,7 +215,6 @@
       if (section) {
         out.push({
           id: "tasks",
-          native: true, // Stash collapses these groups itself -> operate its button
           prefix: TASKS.prefix,
           pane: tasksPane,
           container: section,
@@ -242,8 +239,10 @@
 
   // ---- Collapsing --------------------------------------------------------
 
-  // Stash-native groups (Plugin Tasks): read the state from the collapse container
-  // (class "show") and click Stash's arrow button when needed.
+  // Stash collapses and expands the plugin groups itself (arrow button, click on the header).
+  // This plugin only operates that button: it reads the state from the collapse container
+  // (class "show") and clicks Stash's arrow when the group is not in the desired state.
+  // Groups without an arrow (plugins without settings) are left alone.
   function setNativeCollapsed(group, collapsed) {
     const wrap = group.children[1];
     const btn = group.querySelector(".setting-group-collapse-button");
@@ -256,48 +255,23 @@
     btn.click();
   }
 
-  // Only data attributes are set, class/children are never modified:
-  // React overwrites className on every re-render (e.g. when enabling or
-  // disabling a plugin), data attributes are left untouched.
+  // Only data attributes are set, class/children are never modified: React overwrites
+  // className on every re-render, data attributes are left untouched.
   function enhanceGroup(group, sc) {
     const header = group.firstElementChild;
     if (!header || group.children.length < 2) return; // nothing to collapse
 
     const key = sc.prefix + groupKey(header);
-    const ok = sc.native
-      ? group.hasAttribute("data-csp-native")
-      : header.hasAttribute("data-csp-header");
-    if (group.dataset.cspKey === key && ok) return;
+    if (group.dataset.cspKey === key && group.hasAttribute("data-csp-native")) return;
 
     group.dataset.cspKey = key;
+    group.setAttribute("data-csp-native", "");
+    // Apply the default state (setting "Default state"); no preference = Stash's own default
     const collapsed = isCollapsed(key);
-    if (sc.native) {
-      group.setAttribute("data-csp-native", "");
-      setNativeCollapsed(group, collapsed);
-    } else {
-      header.setAttribute("data-csp-header", "");
-      group.setAttribute("data-csp-collapsed", String(collapsed));
-    }
+    if (collapsed !== undefined) setNativeCollapsed(group, collapsed);
   }
 
-  // ---- Search and sorting ------------------------------------------------
-
-  // Filters the groups by the search term (name, description, settings).
-  // Only data attributes, so React is not disturbed.
-  function applyFilter(sc, isActive) {
-    const q = isActive ? query.trim().toLowerCase() : "";
-    let shown = 0;
-    sc.groups.forEach((g) => {
-      const match = !q || (g.textContent || "").toLowerCase().includes(q);
-      if (match) {
-        shown++;
-        if (g.hasAttribute("data-csp-hidden")) g.removeAttribute("data-csp-hidden");
-      } else if (g.getAttribute("data-csp-hidden") !== "true") {
-        g.setAttribute("data-csp-hidden", "true");
-      }
-    });
-    if (isActive && countEl) countEl.textContent = q ? shown + " / " + sc.groups.length : "";
-  }
+  // ---- Sorting and slider ------------------------------------------------
 
   function isDisabled(group) {
     const header = group.firstElementChild;
@@ -328,7 +302,7 @@
     const target = switchOn ? findEnableButton(group) : null;
     header.querySelectorAll("[data-csp-switch]").forEach((b) => {
       if (b !== target) {
-        ["data-csp-switch", "data-csp-state", "role", "aria-checked"].forEach((n) => b.removeAttribute(n));
+        ["data-csp-switch", "data-csp-state", "data-csp-noarrow", "role", "aria-checked"].forEach((n) => b.removeAttribute(n));
       }
     });
     if (!target) return;
@@ -337,6 +311,17 @@
     setAttr(target, "data-csp-state", on ? "on" : "off");
     setAttr(target, "role", "switch");
     setAttr(target, "aria-checked", String(on));
+    // Plugins without Stash's arrow get the arrow's width as free space,
+    // so all sliders line up in one column.
+    const arrow = header.querySelector(".setting-group-collapse-button");
+    if (arrow) {
+      const cs = getComputedStyle(arrow);
+      const w = arrow.getBoundingClientRect().width + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
+      if (w > 0) document.documentElement.style.setProperty("--csp-arrow-w", w + "px");
+      target.removeAttribute("data-csp-noarrow");
+    } else {
+      setAttr(target, "data-csp-noarrow", "");
+    }
   }
 
   // Sorting purely via CSS "order" (flex container): DOM nodes are not moved,
@@ -395,22 +380,17 @@
     const target = e.target;
     if (!target || !target.closest) return;
 
-    // Own mechanism ("Plugins" tab)
-    const header = target.closest("[data-csp-header]");
-    if (header) {
-      // Do not intercept clicks on controls (e.g. Enable/Disable)
-      if (target.closest("button, input, select, textarea, a, label")) return;
-      const group = header.parentElement;
-      if (!group || !group.dataset.cspKey) return;
-      const collapsed = group.getAttribute("data-csp-collapsed") !== "true";
-      group.setAttribute("data-csp-collapsed", String(collapsed));
-      setCollapsed(group.dataset.cspKey, collapsed);
-      return;
-    }
-
-    // Stash-native groups (Plugin Tasks): remember the result after the animation
+    // Remember the state Stash's arrow / header click produced (after the animation).
+    // Clicks on other buttons and links of the header (Enable/Disable, link) do not count.
     const ng = target.closest("[data-csp-native]");
-    if (ng && ng.firstElementChild && ng.firstElementChild.contains(target)) {
+    const onArrow = !!target.closest(".setting-group-collapse-button");
+    if (
+      ng &&
+      ng.firstElementChild &&
+      ng.firstElementChild.contains(target) &&
+      ng.querySelector(".setting-group-collapse-button") &&
+      (onArrow || !target.closest("button, a, input, select, textarea, label"))
+    ) {
       setTimeout(() => {
         const wrap = ng.children[1];
         if (wrap && ng.dataset.cspKey) {
@@ -440,39 +420,13 @@
         if (!sc) return;
         sc.groups.forEach((g) => {
           const key = g.dataset.cspKey;
-          if (!key) return;
-          if (sc.native) setNativeCollapsed(g, collapse);
-          else g.setAttribute("data-csp-collapsed", String(collapse));
+          if (!key || !g.querySelector(".setting-group-collapse-button")) return; // nothing to collapse
+          setNativeCollapsed(g, collapse);
           setCollapsed(key, collapse);
         });
       });
       return b;
     };
-
-    const input = document.createElement("input");
-    searchInput = input;
-    input.type = "search";
-    input.className = "form-control form-control-sm csp-search";
-    input.placeholder = "Search plugins…";
-    input.setAttribute("aria-label", "Search plugins");
-    input.value = query;
-    const onSearch = () => {
-      query = input.value;
-      const sc = getActiveScope();
-      if (!sc) return;
-      applyFilter(sc, true);
-      positionToolbar(sc);
-    };
-    input.addEventListener("input", onSearch);
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        input.value = "";
-        onSearch();
-      }
-    });
-
-    countEl = document.createElement("span");
-    countEl.className = "csp-count";
 
     const sort = document.createElement("select");
     sort.className = "form-control form-control-sm csp-sort";
@@ -500,7 +454,7 @@
       if (sc) positionToolbar(sc);
     });
 
-    toolbar.append(input, countEl, sort, mk("Collapse all", true), mk("Expand all", false));
+    toolbar.append(sort, mk("Collapse all", true), mk("Expand all", false));
     document.body.appendChild(toolbar);
     return toolbar;
   }
@@ -615,17 +569,7 @@
     });
 
     const active = pickActive(scopes);
-    const activeId = active ? active.id : null;
-    if (activeId !== lastActiveId) {
-      lastActiveId = activeId;
-      query = ""; // reset the search term when switching tabs
-      if (searchInput) searchInput.value = "";
-    }
-
-    scopes.forEach((sc) => {
-      applyFilter(sc, sc === active);
-      applySort(sc);
-    });
+    scopes.forEach(applySort);
     updateToolbar(active);
   }
 

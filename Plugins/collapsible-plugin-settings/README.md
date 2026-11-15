@@ -1,6 +1,8 @@
 # Collapsable Plugin Settings
 
-A UI plugin for [Stash](https://github.com/stashapp/stash) that makes long plugin lists in the settings easier to handle.
+A UI plugin for [Stash](https://github.com/stashapp/stash) that makes long plugin lists in the settings easier to handle: **Collapse all / Expand all**, a configurable **default state**, **sorting**, and an optional **slider** instead of the Enable/Disable buttons.
+
+Collapsing a single plugin and filtering the plugin list are built into newer Stash versions. Since version 0.11.0 this plugin no longer replaces them: it builds on Stash's own arrow buttons.
 
 It works in two places:
 
@@ -9,18 +11,16 @@ It works in two places:
 
 ## Features
 
-- **Collapsing:** Click the header of a plugin to collapse or expand it. In the "Plugins" tab an arrow shows the state. In "Plugin Tasks" the arrow button that Stash already provides is used.
-- **Remembers the state:** Which plugins are collapsed is stored in the browser (see the "Default state" setting).
-- **Search:** The search field to the right of the heading filters the plugins. The whole text of a group is searched: name, description and settings. The number of matches is shown next to it, for example `3 / 12`. Press Esc in the field to clear the search.
+- **Collapse all / Expand all:** Collapses or expands all plugins of the section that is currently visible. The buttons operate Stash's own arrow buttons, so plugins that have no settings or hooks (and therefore no arrow in Stash) are left alone.
+- **Default state:** Decides whether the plugins are collapsed, expanded or in the last state you chose when a tab is opened (see the "Default state" setting). The last state is stored in the browser.
 - **Sorting:** Default order (as in Stash), Name (A - Z), Name (Z - A), Enabled first or Disabled first. Within the enabled and the disabled plugins the order is by name (A - Z). The choice is stored. The order updates immediately when you enable or disable a plugin.
-- **Collapse all / Expand all:** Applies to all plugins of the section that is currently visible.
 - **Slider instead of Enable/Disable (optional):** In *Settings → Plugins* the Enable and Disable buttons of the plugins can be replaced by a slider. Its color can be chosen separately for the enabled and the disabled state (default: gold when enabled, red when disabled). See the slider settings below.
 
-The toolbar with search, sorting and buttons is right-aligned at the height of the "Plugins" or "Plugin Tasks" heading. It follows the heading when sections above it (for example "Generate") are collapsed or expanded. The toolbar is hidden while its heading is scrolled out of view, so it never covers the navigation bar, the sticky "Current tasks" panel of the Tasks tab or other content.
+The toolbar with the sorting and the Collapse all / Expand all buttons is right-aligned at the height of the "Plugins" or "Plugin Tasks" heading. It follows the heading when sections above it (for example "Generate") are collapsed or expanded. The toolbar is hidden while its heading is scrolled out of view, so it never covers the navigation bar, the sticky "Current tasks" panel of the Tasks tab or other content.
 
 ## Installation
 
-Tested with Stash v0.31.1.
+Requires a Stash version in which plugin groups can be collapsed by Stash itself (arrow button). Versions up to 0.10.9 of this plugin were tested with Stash v0.31.1; see the AI disclosure below for the test status of newer versions.
 
 The easiest way is to add the plugin source to Stash:
 
@@ -57,11 +57,11 @@ Found in the settings of this plugin under *Settings → Plugins*. Stash offers 
 
 | Value | Effect |
 | --- | --- |
-| `remember` | Last saved state (default; also used for an empty or invalid value) |
+| `remember` | The state you chose last, with Stash's arrow or with Collapse all / Expand all (default; also used for an empty or invalid value). A plugin you never changed keeps Stash's own default. |
 | `collapsed` | Everything is collapsed when the tab is opened |
 | `expanded` | Everything is expanded when the tab is opened |
 
-With `collapsed` and `expanded` you can still collapse and expand groups by hand. This only lasts until you open the tab again or reload the page; after that the default applies again. Only `remember` stores your state permanently. The setting is read again whenever the tab is opened, so no page reload is needed after changing it.
+With `collapsed` and `expanded` you can still collapse and expand plugins by hand. This only lasts until you open the tab again or reload the page; after that the default applies again. Only `remember` stores your state permanently. The setting is read again whenever the tab is opened, so no page reload is needed after changing it.
 
 ## Slider settings
 
@@ -83,10 +83,10 @@ Everything is kept in the browser's `localStorage`. No data is sent to Stash or 
 
 | Key | Content |
 | --- | --- |
-| `csp-collapsed-groups` | Collapsed groups. The ones from "Plugin Tasks" have the prefix `tasks:`, so identical plugin names stay separate in both tabs. |
+| `csp-collapsed-groups` | State of the plugins you changed (collapsed or expanded). The ones from "Plugin Tasks" have the prefix `tasks:`, so identical plugin names stay separate in both tabs. |
 | `csp-sort-mode` | Selected sorting |
 
-The search term is not stored and is reset when you switch tabs. Because the data lives in the browser, it only applies to that browser.
+Because the data lives in the browser, it only applies to that browser.
 
 ## Customizing the JavaScript
 
@@ -98,17 +98,16 @@ At the top of `collapsible-plugin-settings.js`:
 
 ## Technical notes
 
-- Stash is a React application. The plugin therefore changes neither classes nor children of elements managed by React; it only sets `data-` attributes and uses CSS. This keeps React unaffected when it redraws, for example when a plugin is enabled or disabled.
+- Stash is a React application. The plugin therefore changes neither classes nor children of elements managed by React; it only sets `data-` attributes, clicks Stash's own buttons and uses CSS. This keeps React unaffected when it redraws, for example when a plugin is enabled or disabled.
 - The toolbar is attached to the page itself, not to the plugin list. Its position is calculated from the coordinates of the heading.
 - Sorting uses CSS (`order` in a flex container). The elements are not moved in the DOM.
-- In "Plugin Tasks" the plugin operates Stash's own arrow button instead of building a second collapse mechanism. When a collapsed state is restored, Stash's animation is therefore briefly visible.
+- In both sections the plugin operates Stash's own arrow button instead of building a second collapse mechanism. When a state is restored, Stash's animation is therefore briefly visible. Clicks on the Enable/Disable button or on links in the header do not count as a change of the state.
 
 ## Known limitations
 
-- The texts of the toolbar (search field, sorting, buttons) are English in every UI language.
+- The texts of the toolbar (sorting, buttons) are English in every UI language.
 - In very narrow windows, for example on a phone, the toolbar can overlap the heading.
 - The slider replaces the Enable/Disable buttons only in the Plugins tab. It moves only after Stash has confirmed the change, so there can be a short delay after a click.
-- The search also covers descriptions and settings text, so a term can match plugins that only mention it in their description.
 - Sorting applies to both sections together.
 - "Enabled first" and "Disabled first" only make a difference in the Plugins tab: Stash lists only enabled plugins under "Plugin Tasks".
 
@@ -126,10 +125,14 @@ Delete the folder and click *Reload plugins* in Stash. The stored data stays in 
 
 ## AI disclosure
 
-This plugin was created with the help of AI (Claude by Anthropic). Besides checks in a simulated page, it has been tested manually in Stash v0.31.1 by the person who published it. It has not been tested on other Stash versions or setups, so please review it before use and report problems you run into.
+This plugin was created with the help of AI (Claude by Anthropic). Versions up to 0.10.9 were tested manually in Stash v0.31.1 by the person who published it. Later versions have so far only been checked in a simulated page and not on other Stash versions or setups, so please review it before use and report problems you run into.
 
 ## Changelog
 
+- **0.11.1**: Fix: with the slider option, plugins without Stash's arrow (no settings or hooks) now keep the arrow's space free, so all sliders are in one column.
+- **0.11.0**: Removed the plugin's own collapse mechanism for single plugins (arrow on the left, click on the header) and the search for plugins, because newer Stash versions provide both. Kept: Collapse all / Expand all (now operating Stash's own arrow buttons), the "Default state" setting, sorting and the slider. The remembered state now also stores plugins you expanded, and a plugin you never changed keeps Stash's default.
+- **0.10.9**: Fix for 0.10.8: plugins without settings or hooks are now really recognized (Stash always renders an empty settings container for them, so the container itself cannot be used as a signal). They get no arrow and cannot be collapsed.
+- **0.10.8**: Plugins without settings or hooks can no longer be collapsed and no longer show the arrow. "Collapse all" / "Expand all" skip them; search, sorting and the slider still include them.
 - **0.10.7**: Fix: the toolbar no longer floats over the sticky "Current tasks" (job queue) panel in the Tasks tab when scrolling.
 - **0.10.6**: Fix: the toolbar (search, sorting, buttons) no longer floats over the navigation bar and other content when scrolling. It now follows its heading while scrolling and is hidden while the heading is out of view.
 - **0.10.5**: Fix: the page observer no longer waits for a quiet DOM. Other plugins that keep changing the page (own observers, floating buttons, modals) could prevent updates after a re-render, so the toolbar and collapsing silently stopped working. Updates now run at most every 100 ms, one after the other, and errors are logged to the console.
