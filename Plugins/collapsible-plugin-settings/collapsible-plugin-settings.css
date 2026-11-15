@@ -74,3 +74,8 @@
 [data-csp-switch][data-csp-noarrow] {
   margin-right: var(--csp-arrow-w, 2.5rem) !important;
 }
+
+/* Frees the space between the filter field and the reload button for the toolbar (width set by JS) */
+[data-csp-anchor] {
+  margin-left: var(--csp-toolbar-w, 0) !important;
+}

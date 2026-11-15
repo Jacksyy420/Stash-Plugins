@@ -1,6 +1,6 @@
 name: Collapsable Plugin Settings
-description: Adds Collapse all / Expand all, a default state and sorting to the plugins in Settings → Plugins and Settings → Tasks → Plugin Tasks, plus an optional Enable/Disable slider.
-version: 0.11.1
+description: Adds Collapse all / Expand all, a default state and sorting to the plugins in Settings → Plugins and Settings → Tasks → Plugin Tasks, plus an Enable/Disable slider.
+version: 0.11.3
 settings:
   defaultState:
     displayName: Default state
@@ -8,7 +8,7 @@ settings:
     type: STRING
   enableSlider:
     displayName: Use a slider instead of the Enable/Disable buttons
-    description: Shows a slider in Settings → Plugins instead of the Enable and Disable buttons of the plugins.
+    description: Shows a slider in Settings → Plugins instead of the Enable and Disable buttons of the plugins. On by default, even while this switch has never been saved; switch it on and off once to turn the slider off.
     type: BOOLEAN
   sliderColorEnabled:
     displayName: Slider color (plugin enabled)

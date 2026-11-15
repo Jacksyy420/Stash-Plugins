@@ -1,6 +1,6 @@
 # Collapsable Plugin Settings
 
-A UI plugin for [Stash](https://github.com/stashapp/stash) that makes long plugin lists in the settings easier to handle: **Collapse all / Expand all**, a configurable **default state**, **sorting**, and an optional **slider** instead of the Enable/Disable buttons.
+A UI plugin for [Stash](https://github.com/stashapp/stash) that makes long plugin lists in the settings easier to handle: **Collapse all / Expand all**, a configurable **default state**, **sorting**, and a **slider** (on by default) instead of the Enable/Disable buttons.
 
 Collapsing a single plugin and filtering the plugin list are built into newer Stash versions. Since version 0.11.0 this plugin no longer replaces them: it builds on Stash's own arrow buttons.
 
@@ -14,9 +14,9 @@ It works in two places:
 - **Collapse all / Expand all:** Collapses or expands all plugins of the section that is currently visible. The buttons operate Stash's own arrow buttons, so plugins that have no settings or hooks (and therefore no arrow in Stash) are left alone.
 - **Default state:** Decides whether the plugins are collapsed, expanded or in the last state you chose when a tab is opened (see the "Default state" setting). The last state is stored in the browser.
 - **Sorting:** Default order (as in Stash), Name (A - Z), Name (Z - A), Enabled first or Disabled first. Within the enabled and the disabled plugins the order is by name (A - Z). The choice is stored. The order updates immediately when you enable or disable a plugin.
-- **Slider instead of Enable/Disable (optional):** In *Settings → Plugins* the Enable and Disable buttons of the plugins can be replaced by a slider. Its color can be chosen separately for the enabled and the disabled state (default: gold when enabled, red when disabled). See the slider settings below.
+- **Slider instead of Enable/Disable (on by default, can be switched off):** In *Settings → Plugins* the Enable and Disable buttons of the plugins can be replaced by a slider. Its color can be chosen separately for the enabled and the disabled state (default: gold when enabled, red when disabled). See the slider settings below.
 
-The toolbar with the sorting and the Collapse all / Expand all buttons is right-aligned at the height of the "Plugins" or "Plugin Tasks" heading. It follows the heading when sections above it (for example "Generate") are collapsed or expanded. The toolbar is hidden while its heading is scrolled out of view, so it never covers the navigation bar, the sticky "Current tasks" panel of the Tasks tab or other content.
+The toolbar with the sorting and the Collapse all / Expand all buttons sits between Stash's filter field and the reload button (both are found by structure and position, not by their text). If Stash shows no filter field and reload button next to the heading, the toolbar is right-aligned at the height of the "Plugins" or "Plugin Tasks" heading instead. It follows the heading when sections above it (for example "Generate") are collapsed or expanded. The toolbar is hidden while its heading is scrolled out of view, so it never covers the navigation bar, the sticky "Current tasks" panel of the Tasks tab or other content.
 
 ## Installation
 
@@ -69,7 +69,7 @@ Found next to "Default state" in the settings of this plugin under *Settings →
 
 | Setting | Effect |
 | --- | --- |
-| Use a slider instead of the Enable/Disable buttons | Switch on to show a slider instead of the buttons. Off by default. |
+| Use a slider instead of the Enable/Disable buttons | Shows a slider instead of the buttons. On by default; switch it off to get Stash's buttons back. (If you saved this setting while the slider was still off by default, it stays off until you switch it on.) |
 | Slider color (plugin enabled) | Any CSS color, for example `#FFD700` or `gold`. Empty = gold. |
 | Slider color (plugin disabled) | Any CSS color, for example `#DC3545` or `red`. Empty = red. |
 
@@ -129,6 +129,8 @@ This plugin was created with the help of AI (Claude by Anthropic). Versions up t
 
 ## Changelog
 
+- **0.11.3**: The slider instead of the Enable/Disable buttons is now on by default. It can still be switched off in the plugin settings.
+- **0.11.2**: The toolbar (sorting, Collapse all / Expand all) now sits between the filter field and the reload button of Stash. Both are found by structure and position, not by text; without them the toolbar stays right-aligned as before.
 - **0.11.1**: Fix: with the slider option, plugins without Stash's arrow (no settings or hooks) now keep the arrow's space free, so all sliders are in one column.
 - **0.11.0**: Removed the plugin's own collapse mechanism for single plugins (arrow on the left, click on the header) and the search for plugins, because newer Stash versions provide both. Kept: Collapse all / Expand all (now operating Stash's own arrow buttons), the "Default state" setting, sorting and the slider. The remembered state now also stores plugins you expanded, and a plugin you never changed keeps Stash's default.
 - **0.10.9**: Fix for 0.10.8: plugins without settings or hooks are now really recognized (Stash always renders an empty settings container for them, so the container itself cannot be used as a signal). They get no arrow and cannot be collapsed.

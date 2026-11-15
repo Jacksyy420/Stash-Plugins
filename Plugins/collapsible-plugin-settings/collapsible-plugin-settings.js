@@ -25,7 +25,7 @@
   let mode = "remember";
   // Slider instead of the Enable/Disable buttons (Settings -> Plugins)
   const DEFAULT_COLORS = { enabled: "#FFD700", disabled: "#dc3545" }; // gold / red
-  let switchOn = false;
+  let switchOn = true;
   const ready = {}; // Scope-ID -> { container, promise }
   let toolbar = null;
   let currentScope = null; // scope the toolbar is currently aligned to
@@ -61,8 +61,9 @@
   }
 
   function applySliderSettings(cfg) {
+    // On by default: only an explicit "off" in the plugin settings turns the slider off.
     const on = cfg && cfg.enableSlider;
-    switchOn = on === true || String(on).toLowerCase() === "true";
+    switchOn = on === undefined || on === null || on === true || String(on).toLowerCase() === "true";
     const root = document.documentElement;
     root.style.setProperty("--csp-on", validColor(cfg && cfg.sliderColorEnabled, DEFAULT_COLORS.enabled));
     root.style.setProperty("--csp-off", validColor(cfg && cfg.sliderColorDisabled, DEFAULT_COLORS.disabled));
@@ -459,14 +460,67 @@
     return toolbar;
   }
 
-  // The toolbar stays outside the React tree and is placed by coordinates,
-  // right-aligned at the height of the heading.
+  const visibleEl = (el) => el.getClientRects().length > 0;
+  const inOwn = (el) => el.closest(SELECTORS.group) || el.closest(".csp-toolbar");
+
+  // Finds the filter field of Stash and the button that follows it (the reload button) by
+  // structure and position, never by text: the filter is the text input closest to the heading
+  // (same row), the reload button is the next button after it in the DOM in that same row.
+  // Returns null if either is missing (older Stash versions), then the toolbar is right-aligned.
+  function findAnchor(sc) {
+    const heading = sc.heading;
+    if (!heading) return null;
+    const hr = heading.getBoundingClientRect();
+    const cy = hr.top + hr.height / 2;
+    const scope = heading.closest(".setting-section") || sc.pane;
+    const inputs = Array.from(scope.querySelectorAll("input")).filter(
+      (el) => !inOwn(el) && visibleEl(el) && /^(text|search|)$/.test(el.getAttribute("type") || "")
+    );
+    let filter = null, best = 60;
+    inputs.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const d = Math.abs(r.top + r.height / 2 - cy);
+      if (d < best) { best = d; filter = el; }
+    });
+    if (!filter) return null;
+    const fr = filter.getBoundingClientRect();
+    const fy = fr.top + fr.height / 2;
+    const buttons = Array.from(scope.querySelectorAll("button")).filter((el) => !inOwn(el) && visibleEl(el));
+    const reload = buttons.find((b) => {
+      if (!(filter.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
+      const r = b.getBoundingClientRect();
+      return Math.abs(r.top + r.height / 2 - fy) < 40 && r.left >= fr.right - 1;
+    });
+    return reload ? { filter, reload } : null;
+  }
+
+  let anchorEl = null;
+  function setAnchor(el) {
+    if (anchorEl === el) return;
+    if (anchorEl) anchorEl.removeAttribute("data-csp-anchor");
+    anchorEl = el;
+    if (el) el.setAttribute("data-csp-anchor", "");
+  }
+
+  // The toolbar stays outside the React tree and is placed by coordinates: between the filter
+  // field and the reload button if both exist, otherwise right-aligned at the height of the heading.
   function positionToolbar(sc) {
     if (!toolbar || toolbar.style.display === "none") return;
     const heading = sc.heading;
 
+    const anchor = findAnchor(sc);
+    setAnchor(anchor ? anchor.reload : null);
+    // The reload button gets a left margin (CSS) as wide as the toolbar, which frees the space.
+    const wPx = toolbar.offsetWidth + 8 + "px";
+    if (document.documentElement.style.getPropertyValue("--csp-toolbar-w") !== wPx)
+      document.documentElement.style.setProperty("--csp-toolbar-w", wPx);
+
     let top, right;
-    if (heading) {
+    if (anchor) {
+      const rr = anchor.reload.getBoundingClientRect();
+      top = rr.top + rr.height / 2 - toolbar.offsetHeight / 2;
+      right = rr.left - 8;
+    } else if (heading) {
       const hr = heading.getBoundingClientRect();
       const box = heading.parentElement || sc.pane;
       const br = box.getBoundingClientRect();
@@ -540,6 +594,7 @@
       kick();
     } else if (toolbar) {
       toolbar.style.display = "none";
+      setAnchor(null);
     }
   }
 
