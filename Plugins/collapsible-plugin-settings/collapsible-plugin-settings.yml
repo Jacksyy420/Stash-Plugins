@@ -1,6 +1,6 @@
 name: Collapsable Plugin Settings
 description: Adds Collapse all / Expand all, a default state and sorting to the plugins in Settings → Plugins and Settings → Tasks → Plugin Tasks, plus an Enable/Disable slider.
-version: 0.11.3
+version: 0.12.4
 settings:
   defaultState:
     displayName: Default state

@@ -14,13 +14,14 @@ It works in two places:
 - **Collapse all / Expand all:** Collapses or expands all plugins of the section that is currently visible. The buttons operate Stash's own arrow buttons, so plugins that have no settings or hooks (and therefore no arrow in Stash) are left alone.
 - **Default state:** Decides whether the plugins are collapsed, expanded or in the last state you chose when a tab is opened (see the "Default state" setting). The last state is stored in the browser.
 - **Sorting:** Default order (as in Stash), Name (A - Z), Name (Z - A), Enabled first or Disabled first. Within the enabled and the disabled plugins the order is by name (A - Z). The choice is stored. The order updates immediately when you enable or disable a plugin.
+- **Delete icon (with the slider):** Left of each slider there is a small, inconspicuous trash icon that uninstalls the plugin after a confirmation. It only appears for plugins that were installed through Stash's plugin sources (Stash's package manager can uninstall those); plugins copied into the plugin folder by hand get no icon. See "Deleting plugins" below.
 - **Slider instead of Enable/Disable (on by default, can be switched off):** In *Settings → Plugins* the Enable and Disable buttons of the plugins can be replaced by a slider. Its color can be chosen separately for the enabled and the disabled state (default: gold when enabled, red when disabled). See the slider settings below.
 
 The toolbar with the sorting and the Collapse all / Expand all buttons sits between Stash's filter field and the reload button (both are found by structure and position, not by their text). If Stash shows no filter field and reload button next to the heading, the toolbar is right-aligned at the height of the "Plugins" or "Plugin Tasks" heading instead. It follows the heading when sections above it (for example "Generate") are collapsed or expanded. The toolbar is hidden while its heading is scrolled out of view, so it never covers the navigation bar, the sticky "Current tasks" panel of the Tasks tab or other content.
 
 ## Installation
 
-Requires a Stash version in which plugin groups can be collapsed by Stash itself (arrow button). Versions up to 0.10.9 of this plugin were tested with Stash v0.31.1; see the AI disclosure below for the test status of newer versions.
+Requires a Stash version in which plugin groups can be collapsed by Stash itself (arrow button). Version 0.11.3 was tested with Stash v0.32.0 (earlier versions up to 0.10.9 with v0.31.1).
 
 The easiest way is to add the plugin source to Stash:
 
@@ -77,6 +78,12 @@ Stash has no color picker for plugin settings, so colors are typed in as text. A
 
 The slider is the original button of Stash, restyled with CSS. Clicking it enables or disables the plugin exactly like the button did, and the button text stays available for screen readers.
 
+## Deleting plugins
+
+The icon uses the same function as Stash's own *Uninstall* (`uninstallPackages`). After you confirm, the plugin files are removed, the plugins are reloaded and the page is reloaded. The icon is part of the slider's styling, so it only exists while the slider is switched on. This also applies to this plugin itself.
+
+The icon is not a separate element, so it cannot be reached with the keyboard; use Stash's own *Uninstall* button for that. If Stash refuses the deletion, a message with the reason is shown and nothing is changed.
+
 ## Stored data
 
 Everything is kept in the browser's `localStorage`. No data is sent to Stash or to third parties.
@@ -125,10 +132,15 @@ Delete the folder and click *Reload plugins* in Stash. The stored data stays in 
 
 ## AI disclosure
 
-This plugin was created with the help of AI (Claude by Anthropic). Versions up to 0.10.9 were tested manually in Stash v0.31.1 by the person who published it. Later versions have so far only been checked in a simulated page and not on other Stash versions or setups, so please review it before use and report problems you run into.
+This plugin was created with the help of AI (Claude by Anthropic). Version 0.11.3 was tested manually in Stash v0.32.0 by the person who published it (versions up to 0.10.9 in v0.31.1). It has not been tested on other Stash versions or setups, so please review it before use and report problems you run into.
 
 ## Changelog
 
+- **0.12.4**: The changes of 0.12.3 (delete icon clipping) are reverted: the icon was not invisible, it is simply only shown for plugins installed through a plugin source.
+- **0.12.2**: Fix: the link button of a plugin (for example to its repository) is no longer partly hidden behind the delete icon; it and the slider now keep more space.
+- **0.12.1**: The delete icon is larger (about as tall as the slider).
+- **0.12.0**: New: a small trash icon left of the slider uninstalls the plugin (after a confirmation). Only for plugins installed through Stash's plugin sources.
+- **0.11.4**: README: tested Stash version (v0.32.0) added.
 - **0.11.3**: The slider instead of the Enable/Disable buttons is now on by default. It can still be switched off in the plugin settings.
 - **0.11.2**: The toolbar (sorting, Collapse all / Expand all) now sits between the filter field and the reload button of Stash. Both are found by structure and position, not by text; without them the toolbar stays right-aligned as before.
 - **0.11.1**: Fix: with the slider option, plugins without Stash's arrow (no settings or hooks) now keep the arrow's space free, so all sliders are in one column.
