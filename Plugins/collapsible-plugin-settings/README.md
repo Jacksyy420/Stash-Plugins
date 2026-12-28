@@ -21,7 +21,7 @@ The toolbar with the sorting and the Collapse all / Expand all buttons sits betw
 
 ## Installation
 
-Requires a Stash version in which plugin groups can be collapsed by Stash itself (arrow button). Version 0.11.3 was tested with Stash v0.32.0 (earlier versions up to 0.10.9 with v0.31.1).
+Requires a Stash version in which plugin groups can be collapsed by Stash itself (arrow button). The plugin was tested with Stash v0.32.0 and v0.32.1 (earlier versions up to 0.10.9 with v0.31.1).
 
 The easiest way is to add the plugin source to Stash:
 
@@ -137,10 +137,11 @@ This plugin is released under the [MIT License](LICENSE): you may use, copy, mod
 
 ## AI disclosure
 
-This plugin was created with the help of AI (Claude by Anthropic). Version 0.11.3 was tested manually in Stash v0.32.0 by the person who published it (versions up to 0.10.9 in v0.31.1). It has not been tested on other Stash versions or setups, so please review it before use and report problems you run into.
+This plugin was created with the help of AI (Claude by Anthropic). The plugin was tested manually in Stash v0.32.0 and v0.32.1 by the person who published it (versions up to 0.10.9 in v0.31.1). It has not been tested on other Stash versions or setups, so please review it before use and report problems you run into.
 
 ## Changelog
 
+- **0.12.7**: README: tested Stash versions (v0.32.0 and v0.32.1) updated.
 - **0.12.6**: License added (MIT, file `LICENSE`).
 - **0.12.5**: Smaller toolbar (sorting, Collapse all / Expand all) in Stash's mobile layout.
 - **0.12.4**: The changes of 0.12.3 (delete icon clipping) are reverted: the icon was not invisible, it is simply only shown for plugins installed through a plugin source.
