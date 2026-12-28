@@ -1,6 +1,6 @@
 name: Scene Snapshots
 description: Suggests screenshots from the scene player. Save them as images in your library or set one as the scene cover image.
-version: 1.0.2
+version: 1.0.3
 
 ui:
   javascript:
