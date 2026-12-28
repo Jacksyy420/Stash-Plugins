@@ -117,3 +117,25 @@
   pointer-events: none;
   opacity: 0.6;
 }
+
+/* Small screens (Stash's mobile layout): compact toolbar, Stash enlarges buttons there */
+@media (max-width: 767px) {
+  .csp-toolbar {
+    gap: 0.25rem;
+  }
+
+  .csp-toolbar .btn,
+  .csp-toolbar .csp-sort {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    min-width: 0 !important;
+    padding: 0.15rem 0.4rem !important;
+    font-size: 0.7rem !important;
+    line-height: 1.3 !important;
+  }
+
+  .csp-toolbar .csp-sort {
+    padding-right: 1.25rem !important;
+  }
+}

@@ -51,6 +51,7 @@ Included files:
 | `collapsible-plugin-settings.yml` | Plugin description and settings |
 | `collapsible-plugin-settings.js` | Logic |
 | `collapsible-plugin-settings.css` | Styling |
+| `LICENSE` | License (MIT) |
 
 ## The "Default state" setting
 
@@ -130,12 +131,18 @@ At the top of `collapsible-plugin-settings.js`:
 
 Delete the folder and click *Reload plugins* in Stash. The stored data stays in the browser and can be removed as described above.
 
+## License
+
+This plugin is released under the [MIT License](LICENSE): you may use, copy, modify and redistribute it freely, as long as the copyright notice and the license text are kept.
+
 ## AI disclosure
 
 This plugin was created with the help of AI (Claude by Anthropic). Version 0.11.3 was tested manually in Stash v0.32.0 by the person who published it (versions up to 0.10.9 in v0.31.1). It has not been tested on other Stash versions or setups, so please review it before use and report problems you run into.
 
 ## Changelog
 
+- **0.12.6**: License added (MIT, file `LICENSE`).
+- **0.12.5**: Smaller toolbar (sorting, Collapse all / Expand all) in Stash's mobile layout.
 - **0.12.4**: The changes of 0.12.3 (delete icon clipping) are reverted: the icon was not invisible, it is simply only shown for plugins installed through a plugin source.
 - **0.12.2**: Fix: the link button of a plugin (for example to its repository) is no longer partly hidden behind the delete icon; it and the slider now keep more space.
 - **0.12.1**: The delete icon is larger (about as tall as the slider).
