@@ -1,5 +1,5 @@
 SCENE SNAPSHOTS - plugin for Stash
-Version 1.0.2 - MIT License
+Version 1.0.3 - MIT License
 ==================================================================
 
 SUMMARY
