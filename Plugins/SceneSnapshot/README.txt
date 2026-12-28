@@ -1,5 +1,5 @@
 SCENE SNAPSHOTS - plugin for Stash
-Version 1.0.1
+Version 1.0.2 - MIT License
 ==================================================================
 
 SUMMARY
@@ -31,6 +31,7 @@ FILES
   snapshots.css         Styles for the button and windows
   snapshots.py          Backend task: save a frame with ffmpeg, start a scan
   README.txt            This file
+  LICENSE.txt           MIT license text
 
 
 REQUIREMENTS
@@ -44,8 +45,34 @@ REQUIREMENTS
     generated in the browser)
 
 
-INSTALLATION
-------------
+INSTALLATION (PLUGIN MANAGER)
+-----------------------------
+The easiest way is to install the plugin from a plugin source inside Stash:
+
+1. In Stash, go to Settings > Plugins.
+2. Under "Available Plugins", click "Add Source" and enter:
+
+     URL:         https://jacksyy420.github.io/Stash-Plugins/index.yml
+     Name:        Jacksyy420 Plugins (any name you like)
+     Local Path:  Jacksyy420 (a folder name inside your plugins directory,
+                  without spaces or special characters is safest)
+
+   Then confirm.
+3. Expand the new source, tick "Scene Snapshots" and click "Install".
+4. Hard-reload the page (Ctrl+F5) so the browser loads the new JavaScript
+   and CSS.
+5. Optional: adjust the settings of "Scene Snapshots" under
+   Settings > Plugins.
+
+Updates: Settings > Plugins > "Available Plugins" shows an update hint for
+installed plugins whose version in the source is newer. Select the plugin
+and click "Update".
+
+Requirements (Python 3, ffmpeg) still apply, see above.
+
+
+MANUAL INSTALLATION
+-------------------
 1. Put all files into their own folder inside Stash's plugins directory,
    for example:
 
@@ -86,6 +113,9 @@ USAGE
                      scene (see below).
 4. Click "Load screenshots". The frames appear one by one. Nothing is loaded
    automatically. Afterwards the button is called "Reload".
+   If you reload with the same time range and number, the plugin proposes
+   slightly different frames (still spread evenly over the range), so you can
+   keep reloading until you find a good one.
 5. For each frame:
      - "Save as image"            saves the image in the library path
      - "Set as cover"             sets the frame as the scene's cover image
@@ -94,6 +124,10 @@ USAGE
                                   performers; with several performers choose
                                   one in the selector first; you are asked
                                   for confirmation before it is replaced)
+   Click a preview image to view it large. The large view opens above the
+   window and does not replace or close it. Close it with Escape, "x" or a
+   click on the image or the dark background. Left/right arrow keys (or the
+   side buttons) switch between the screenshots.
 6. "Settings" opens a second window above the first one, in which all plugin
    settings can be edited and saved (the same values as under
    Settings > Plugins). After saving they apply immediately in the main
@@ -101,7 +135,7 @@ USAGE
 7. "Use current frame" adds the position where the player currently is (the
    player is paused when the window opens).
 8. Close: "x" button, Escape or a click outside the window. Escape closes the
-   settings window first if it is open.
+   topmost window first (large view, then settings, then the main window).
 
 The preview images are shown in the video's aspect ratio. If they do not fit
 into the window, the image area scrolls.
@@ -177,6 +211,30 @@ images already loaded on the page are reloaded. If you still see the old
 cover, reload the page.
 
 
+THEMES
+------
+The plugin follows the theme that is active in Stash (including community
+themes and custom CSS). Its windows are built with the same elements and
+CSS classes as Stash's own dialogs (modal, modal-content, modal-header,
+modal-footer) and with Stash's own button and form styles. The theme therefore
+styles them exactly like any other Stash dialog: background (also gradients and
+images), text color, borders, buttons and input fields. Light and dark themes
+both work; scrollbars and drop-down lists switch with them.
+If a theme gives dialogs a semi-transparent background, the plugin puts an opaque
+base color (the page background of the theme) underneath, so the page and the
+video behind never show through.
+
+In addition, the plugin reads a few colors from the theme (links, primary
+button, muted text, tooltip) for the time range slider, the tooltips and small
+texts. A theme change takes effect the next time a window of the plugin is
+opened.
+
+The large image view always has a dark background, so its controls stay light
+with every theme. If a theme looks off, tell which theme it is and what does
+not match; the dialog markup and the --ss-* values on the ".ss-overlay" element
+(F12) are the first things to check.
+
+
 KNOWN LIMITATIONS
 -----------------
   - The suggestions are generated in the browser. Formats the browser cannot
@@ -238,8 +296,8 @@ Errors with gallery, tag or metadata
     different in your Stash version.
 
 
-FEATURES IN VERSION 1.0.0
--------------------------
+FEATURES
+--------
   - Camera button in the player control bar
   - Frame suggestions, picked by sharpness and brightness
   - Adjustable number, time range (double slider, 0.1 s) and intro/outro
@@ -251,6 +309,7 @@ FEATURES IN VERSION 1.0.0
   - Set as the scene's cover
   - Set as performer image
   - Settings window inside the plugin
+  - Follows the active Stash theme (light and dark)
 
 
 SECURITY
@@ -260,3 +319,15 @@ name ending in ".jpg". The file name must not contain path separators,
 reserved characters (\ / : * ? " < > |) or control characters, and must not
 start with a dot. The target path is checked against the library root so
 that nothing is written outside the library.
+
+
+LICENSE
+-------
+This plugin is released under the MIT License.
+
+  Copyright (c) 2026 Torben Mekelburger
+
+You may use, copy, modify, merge, publish, distribute, sublicense and sell it,
+as long as the copyright notice and the license text stay with the copies. The
+software is provided "as is", without warranty of any kind. The full text is in
+the file LICENSE.txt.

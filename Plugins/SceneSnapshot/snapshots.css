@@ -8,27 +8,83 @@
 }
 .ss-player-btn:hover { color: #fff; }
 
-/* Modal */
+/*
+ * Theme
+ * The windows use the same markup as Stash's own dialogs (.modal > .modal-dialog >
+ * .modal-content, .modal-header, .modal-footer, .btn, .form-control). Background, text color,
+ * borders and buttons therefore come straight from the active theme, including gradients and
+ * images. This file only does layout.
+ *
+ * snapshots.js additionally reads a few colors from the theme and sets these on every window:
+ *   --ss-base, --ss-radius, --ss-muted, --ss-accent, --ss-primary, --ss-primary-text,
+ *   --ss-track, --ss-popover-bg, --ss-popover-text
+ * They are used for the slider, tooltip and small texts, with Stash's dark colors as fallback.
+ */
+.ss-overlay {
+  --ss-c-base: var(--ss-base, #202b33);
+  --ss-c-radius: var(--ss-radius, 0.3rem);
+  --ss-c-muted: var(--ss-muted, #a7b6c2);
+  --ss-c-accent: var(--ss-accent, #48aff0);
+  --ss-c-primary: var(--ss-primary, #137cbd);
+  --ss-c-primary-text: var(--ss-primary-text, #f5f8fa);
+  --ss-c-track: var(--ss-track, #394b59);
+  --ss-c-popover-bg: var(--ss-popover-bg, #0e1419);
+  --ss-c-popover-text: var(--ss-popover-text, #f5f8fa);
+  --ss-c-border: rgba(128, 128, 128, 0.4);
+  --ss-c-danger: #ff7373;
+  --ss-c-danger-bg: rgba(220, 53, 69, 0.2);
+  --ss-c-danger-border: #dc3545;
+  accent-color: var(--ss-c-primary);
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  .ss-overlay {
+    /* currentColor is resolved where the variable is used, i.e. the dialog's text color */
+    --ss-c-border: color-mix(in srgb, currentColor 25%, transparent);
+    --ss-c-danger: color-mix(in srgb, #dc3545 75%, currentColor);
+  }
+}
+
+/* Window frame */
 .ss-overlay {
   position: fixed;
   inset: 0;
   z-index: 2000;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
   background: rgba(0, 0, 0, 0.72);
+  font-family: inherit;
 }
-.ss-modal {
+/* .modal comes from Bootstrap: hidden by default, fixed, own z-index. Win against it. */
+.ss-overlay.modal {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  z-index: 2000;
+  background: rgba(0, 0, 0, 0.72);
+}
+.ss-overlay .ss-dialog {
+  /* Opaque base under the dialog: a theme's semi-transparent dialog background is painted on
+     top of it, so the video and page behind never show through. */
+  background-color: var(--ss-c-base);
+  border-radius: var(--ss-c-radius);
+  display: flex;
+  width: min(1200px, 100%);
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  margin: 0;
+}
+.ss-overlay .ss-dialog-narrow { width: min(560px, 100%); }
+.ss-overlay .ss-modal {
+  position: relative; /* anchor for the close button */
   display: flex;
   flex-direction: column;
-  width: min(1200px, 100%);
+  width: 100%;
   max-height: calc(100vh - 2rem);
   overflow: hidden;
-  background: #202b33;
-  color: #f5f8fa;
-  border: 1px solid #394b59;
-  border-radius: 6px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
 }
 /* Header, toolbar, error and status keep their height; only the grid scrolls */
@@ -37,17 +93,17 @@
 .ss-error,
 .ss-status { flex: 0 0 auto; }
 
-.ss-header {
+.ss-overlay .ss-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.9rem 1.25rem 0.5rem;
+  padding: 0.9rem 3.25rem 0.6rem 1.25rem; /* room on the right for the close button */
 }
-.ss-header h2 { margin: 0; font-size: 1.25rem; }
+.ss-header h2 { margin: 0; font-size: 1.25rem; color: inherit; }
 .ss-sub {
   margin: 0.15rem 0 0;
-  color: #a7b6c2;
+  color: var(--ss-c-muted);
   font-size: 0.9rem;
   max-width: 60ch;
   overflow: hidden;
@@ -57,22 +113,33 @@
 .ss-close {
   border: 0;
   background: transparent;
-  color: #a7b6c2;
+  color: var(--ss-c-muted);
+  font-family: inherit;
   font-size: 1.75rem;
   line-height: 1;
   cursor: pointer;
 }
-.ss-close:hover { color: #fff; }
+.ss-close:hover { color: inherit; }
+/* The close button sits in the top right corner of the window, whatever layout the theme
+   gives the header (the .modal-header of some themes is centered or stacked). */
+.ss-modal .ss-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 1rem;
+  z-index: 2;
+  margin: 0;
+  padding: 0.1rem 0.4rem;
+}
 
 .ss-toolbar {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
   padding: 0.5rem 1.25rem 0.9rem;
-  border-bottom: 1px solid #394b59;
+  border-bottom: 1px solid var(--ss-c-border);
 }
 .ss-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
-.ss-rowtitle { min-width: 4.5em; color: #a7b6c2; }
+.ss-rowtitle { min-width: 4.5em; color: var(--ss-c-muted); }
 .ss-rangeval { min-width: 7em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ss-rangeval-end { text-align: left; }
 
@@ -92,8 +159,8 @@
   margin-top: -2px;
   border-radius: 2px;
 }
-.ss-range-track { left: 0; right: 0; background: #394b59; }
-.ss-range-fill { background: #137cbd; }
+.ss-range-track { left: 0; right: 0; background: var(--ss-c-track); }
+.ss-range-fill { background: var(--ss-c-primary); }
 .ss-range input[type="range"] {
   position: absolute;
   left: 0;
@@ -118,8 +185,8 @@
   height: 16px;
   margin-top: 6px;
   border-radius: 50%;
-  background: #f5f8fa;
-  border: 2px solid #137cbd;
+  background: var(--ss-c-primary-text);
+  border: 2px solid var(--ss-c-primary);
   cursor: pointer;
 }
 .ss-range input[type="range"]::-moz-range-thumb {
@@ -128,14 +195,14 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #f5f8fa;
-  border: 2px solid #137cbd;
+  background: var(--ss-c-primary-text);
+  border: 2px solid var(--ss-c-primary);
   cursor: pointer;
 }
-.ss-range input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid #48aff0; outline-offset: 2px; }
-.ss-range input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid #48aff0; outline-offset: 2px; }
+.ss-range input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ss-c-accent); outline-offset: 2px; }
+.ss-range input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--ss-c-accent); outline-offset: 2px; }
 .ss-range input[type="range"]:disabled { opacity: 0.5; }
-.ss-effective { color: #a7b6c2; font-variant-numeric: tabular-nums; }
+.ss-effective { color: var(--ss-c-muted); font-variant-numeric: tabular-nums; }
 
 /* Checkbox with hover explanation */
 .ss-check {
@@ -155,9 +222,9 @@
   width: max-content;
   max-width: min(340px, 80vw);
   padding: 0.5rem 0.7rem;
-  background: #0e1419;
-  color: #f5f8fa;
-  border: 1px solid #394b59;
+  background: var(--ss-c-popover-bg);
+  color: var(--ss-c-popover-text);
+  border: 1px solid var(--ss-c-border);
   border-radius: 4px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   font-size: 0.85rem;
@@ -170,7 +237,7 @@
 .ss-check:hover .ss-tip,
 .ss-check:focus-within .ss-tip,
 .ss-check:focus .ss-tip { opacity: 1; visibility: visible; }
-.ss-check:focus-visible { outline: 2px solid #48aff0; outline-offset: 2px; }
+.ss-check:focus-visible { outline: 2px solid var(--ss-c-accent); outline-offset: 2px; }
 
 .ss-slider { display: flex; align-items: center; gap: 0.75rem; margin: 0; }
 .ss-slider span { min-width: 8.5em; }
@@ -194,46 +261,38 @@
   display: flex;
   flex-direction: column;
   margin: 0;
-  background: #17212a;
-  border: 1px solid #394b59;
+  background: transparent;
+  border: 1px solid var(--ss-c-border);
   border-radius: 4px;
   overflow: hidden;
 }
-.ss-card-current { border-color: #48aff0; }
+.ss-card-current { border-color: var(--ss-c-accent); }
 .ss-card img { display: block; width: 100%; height: auto; background: #000; }
 .ss-card figcaption { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem 0.75rem 0.75rem; }
-.ss-time { font-variant-numeric: tabular-nums; color: #a7b6c2; }
+.ss-time { font-variant-numeric: tabular-nums; color: var(--ss-c-muted); }
 .ss-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
-.ss-btn-action {
-  padding: 0.3rem 0.7rem;
-  color: #f5f8fa;
-  background: #30404d;
-  border: 1px solid #394b59;
-  border-radius: 3px;
-  cursor: pointer;
-}
-.ss-btn-action:hover:not(:disabled) { background: #394b59; }
+/* Look of .ss-btn-action buttons comes from Stash's .btn / .btn-primary / .btn-secondary */
 .ss-btn-action:focus-visible,
-.ss-close:focus-visible,
+.ss-close:focus-visible { outline: 2px solid var(--ss-c-accent); outline-offset: 2px; }
 .ss-player-btn:focus-visible { outline: 2px solid #48aff0; outline-offset: 2px; }
-.ss-btn-action:disabled { opacity: 0.55; cursor: default; }
-.ss-primary { background: #137cbd; border-color: #137cbd; }
-.ss-primary:hover:not(:disabled) { background: #106ba3; }
 
+/* Look of selects and inputs comes from Stash's .form-control */
 .ss-select {
   flex: 1 1 8rem;
+  width: auto;
   min-width: 0;
-  padding: 0.3rem 0.4rem;
-  color: #f5f8fa;
-  background: #30404d;
-  border: 1px solid #394b59;
+}
+.ss-msg { font-size: 0.85rem; color: var(--ss-c-muted); }
+.ss-msg-error { color: var(--ss-c-danger); }
+.ss-error {
+  margin: 0.75rem 1.25rem 0;
+  padding: 0.6rem 0.8rem;
+  background: var(--ss-c-danger-bg);
+  border: 1px solid var(--ss-c-danger-border);
   border-radius: 3px;
 }
-.ss-msg { font-size: 0.85rem; color: #a7b6c2; }
-.ss-msg-error { color: #ff7373; }
-.ss-error { margin: 0.75rem 1.25rem 0; padding: 0.6rem 0.8rem; background: #4a1f1f; border: 1px solid #a82a2a; border-radius: 3px; }
-.ss-status { padding: 0 1.25rem 1rem; color: #a7b6c2; }
+.ss-status { padding: 0 1.25rem 1rem; color: var(--ss-c-muted); }
 
 @media (max-width: 600px) {
   .ss-slider input { width: 8rem; }
@@ -241,8 +300,7 @@
 }
 
 /* Settings window above the snapshot window */
-.ss-overlay-top { z-index: 2100; background: rgba(0, 0, 0, 0.5); }
-.ss-modal-narrow { width: min(560px, 100%); }
+.ss-overlay.ss-overlay-top { z-index: 2100; background: rgba(0, 0, 0, 0.5); }
 .ss-form {
   flex: 1 1 auto;
   min-height: 0;
@@ -255,21 +313,73 @@
 .ss-field label { display: block; margin: 0 0 0.25rem; }
 .ss-field-check label { display: flex; align-items: center; gap: 0.5rem; margin: 0; cursor: pointer; }
 .ss-field-check input { margin: 0; }
-.ss-input {
-  width: 100%;
-  padding: 0.35rem 0.5rem;
-  color: #f5f8fa;
-  background: #30404d;
-  border: 1px solid #394b59;
-  border-radius: 3px;
-}
-.ss-input:focus-visible { outline: 2px solid #48aff0; outline-offset: 1px; }
-.ss-help { margin: 0.25rem 0 0; font-size: 0.85rem; color: #a7b6c2; }
-.ss-footer {
+.ss-input { width: 100%; }
+.ss-input,
+.ss-select { box-sizing: border-box; max-width: 100%; }
+.ss-help { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--ss-c-muted); }
+.ss-overlay .ss-footer {
   flex: 0 0 auto;
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
   padding: 0.75rem 1.25rem;
-  border-top: 1px solid #394b59;
 }
+
+/* Large image viewer above all other windows. It sits on a black backdrop,
+   so its controls stay light with every theme. */
+.ss-card img.ss-thumb { cursor: zoom-in; }
+.ss-card img.ss-thumb:focus-visible { outline: 2px solid var(--ss-c-accent); outline-offset: -2px; }
+.ss-overlay-viewer {
+  z-index: 2200;
+  background: rgba(0, 0, 0, 0.88);
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+.ss-viewer-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ss-viewer-img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: #000;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  cursor: zoom-out;
+}
+.ss-viewer-caption {
+  flex: 0 0 auto;
+  color: #f5f8fa;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+.ss-viewer-close { position: absolute; top: 0.5rem; right: 1rem; z-index: 2; color: #f5f8fa; }
+.ss-viewer-close:hover { color: #fff; }
+.ss-viewer-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 2.5rem;
+  height: 4rem;
+  margin-top: -2rem;
+  padding: 0;
+  color: #f5f8fa;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 4px;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.ss-viewer-nav:hover { background: rgba(255, 255, 255, 0.18); }
+.ss-viewer-nav:focus-visible { outline: 2px solid var(--ss-c-accent); outline-offset: 2px; }
+.ss-viewer-prev { left: 0.75rem; }
+.ss-viewer-next { right: 0.75rem; }

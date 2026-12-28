@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  const PLUGIN_ID = "SceneSnapshot";
+  const PLUGIN_ID = "scene-snapshots";
   const TASK_NAME = "Save Snapshot";
   const MIN_COUNT = 1;
   const MAX_COUNT = 24;
@@ -179,7 +179,10 @@
     return a.sharpness * penalty;
   }
 
-  async function captureFrames(src, duration, range, count, onFrame, token) {
+  // jitter = false: candidates sit at fixed, evenly spaced positions in each segment.
+  // jitter = true:  every candidate is placed at a random position inside its own slot, so a
+  //                 repeated run over the same range proposes slightly different frames.
+  async function captureFrames(src, duration, range, count, jitter, onFrame, token) {
     const video = document.createElement("video");
     video.crossOrigin = "anonymous";
     video.muted = true;
@@ -212,9 +215,11 @@
 
       for (let i = 0; i < count; i++) {
         if (token.cancelled) return;
-        let best = { t: start + span * 0.5 + span * i, s: -1 };
+        let best = { t: start + span * (i + 0.5), s: -1 };
         for (let c = 0; c < CANDIDATES_PER_SEGMENT; c++) {
-          const t = start + span * i + (span * (c + 0.5)) / CANDIDATES_PER_SEGMENT;
+          const slot = span / CANDIDATES_PER_SEGMENT;
+          const pos = jitter ? 0.1 + 0.8 * Math.random() : 0.5; // stay off the slot edges
+          const t = start + span * i + slot * (c + pos);
           await seek(video, t);
           if (token.cancelled) return;
           const s = score(analyse(sctx, video, sw, sh));
@@ -448,8 +453,114 @@
     return e;
   }
 
+  // Buttons use Stash's own Bootstrap classes so the active theme styles them
   function button(text, cls, onclick) {
-    return el("button", { type: "button", class: cls, text: text, onclick: onclick });
+    const c = cls || "";
+    let bs = "";
+    if (/\bss-btn-action\b/.test(c)) bs = "btn btn-sm " + (/\bss-primary\b/.test(c) ? "btn-primary " : "btn-secondary ");
+    return el("button", { type: "button", class: bs + c, text: text, onclick: onclick });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Theme: read the colors of the active Stash theme                    */
+  /* ------------------------------------------------------------------ */
+
+  // Returns the color if it is not fully transparent, otherwise null
+  function solid(c) {
+    if (!c || c === "transparent") return null;
+    const m = c.match(/rgba?\(([^)]+)\)/);
+    if (m) {
+      const parts = m[1].split(/[ ,\/]+/).filter(Boolean);
+      if (parts.length >= 4 && parseFloat(parts[3]) === 0) return null;
+    }
+    return c;
+  }
+
+  // True if the color has no transparency at all
+  function isOpaque(c) {
+    if (!c || c === "transparent") return false;
+    const m = c.match(/rgba?\(([^)]+)\)/);
+    if (m) {
+      const parts = m[1].split(/[ ,\/]+/).filter(Boolean);
+      return !(parts.length >= 4 && parseFloat(parts[3]) < 1);
+    }
+    const a = c.match(/\/\s*([\d.]+)(%?)/); // modern syntax: "color(srgb 1 0 0 / 0.5)"
+    if (a) return (a[2] ? parseFloat(a[1]) / 100 : parseFloat(a[1])) >= 1;
+    return true;
+  }
+
+  // 0 (black) .. 1 (white) for an rgb() color, or null if it cannot be read
+  function lightnessOf(c) {
+    const m = (c || "").match(/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/);
+    return m ? (0.299 * +m[1] + 0.587 * +m[2] + 0.114 * +m[3]) / 255 : null;
+  }
+
+  // Builds an invisible probe that uses Stash's own modal/button/card classes and
+  // reads the computed colors. This follows whatever theme or custom CSS is active.
+  function sampleTheme() {
+    const probe = document.createElement("div");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = "position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;";
+    probe.innerHTML =
+      '<div class="modal" style="display:block;position:static">' +
+      '<div class="modal-dialog"><div class="modal-content">' +
+      '<div class="modal-header"></div>' +
+      '<div class="modal-body">' +
+      '<span class="text-muted">x</span><a href="#">x</a>' +
+      '<button class="btn btn-primary">x</button><button class="btn btn-secondary">x</button>' +
+      '</div></div></div></div>' +
+      '<div class="popover"><div class="popover-body">x</div></div>';
+    const vars = {};
+    try {
+      document.body.appendChild(probe);
+      const q = (sel) => probe.querySelector(sel);
+      const cs = (el_) => getComputedStyle(el_);
+      // Opaque base color for under the dialog. Themes often give dialogs a semi-transparent
+      // background; without a base, the page and video would show through.
+      const mc = cs(q(".modal-content"));
+      const pageBg = [cs(document.body).backgroundColor, cs(document.documentElement).backgroundColor].find(isOpaque);
+      const light = lightnessOf(mc.color);
+      const darkTheme = light === null ? true : light > 0.5; // light text means a dark dialog
+      const secondary = cs(q(".btn-secondary"));
+      const primary = cs(q(".btn-primary"));
+      const pop = q(".popover");
+      const set = (k, v) => {
+        if (v) vars[k] = v;
+      };
+      set("--ss-base", pageBg || (darkTheme ? "#202b33" : "#ffffff"));
+      set("--ss-radius", mc.borderTopLeftRadius);
+      set("--ss-muted", solid(cs(q(".text-muted")).color));
+      set("--ss-accent", solid(cs(q("a")).color));
+      set("--ss-primary", solid(primary.backgroundColor));
+      set("--ss-primary-text", solid(primary.color));
+      set("--ss-track", solid(secondary.backgroundColor));
+      set("--ss-popover-bg", solid(cs(pop).backgroundColor));
+      set("--ss-popover-text", solid(cs(q(".popover-body")).color));
+    } catch (e) {
+      console.warn("[Scene Snapshots] Could not read the theme, using defaults:", e);
+    } finally {
+      probe.remove();
+    }
+    return vars;
+  }
+
+  // Writes the sampled theme colors (accent, buttons, tooltip, ...) onto a window's root element.
+  // The window itself is styled by Stash's dialog classes, not by these values.
+  function applyTheme(root) {
+    const vars = sampleTheme();
+    Object.keys(vars).forEach((k) => root.style.setProperty(k, vars[k]));
+  }
+
+  // Scrollbars and drop-down lists should be light or dark like the dialog. The text color of the
+  // dialog tells which one it is (light text means a dark dialog), whatever its background is
+  // (flat color, gradient, image). Call after the window is in the page.
+  function applyColorScheme(root) {
+    const dialog = root.querySelector(".ss-modal");
+    if (!dialog) return;
+    const m = getComputedStyle(dialog).color.match(/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/);
+    if (!m) return;
+    const lum = (0.299 * +m[1] + 0.587 * +m[2] + 0.114 * +m[3]) / 255;
+    root.style.colorScheme = lum > 0.5 ? "dark" : "light";
   }
 
   function currentSceneId() {
@@ -517,7 +628,7 @@
   async function openSettingsModal(onSaved) {
     if (settingsOverlay) return;
 
-    const errorEl = el("div", { class: "ss-error" });
+    const errorEl = el("div", { class: "alert alert-danger ss-error", role: "alert" });
     errorEl.style.display = "none";
     const form = el("div", { class: "ss-form" }, [el("p", { class: "ss-help", text: "Loading settings…" })]);
     const inputs = {};
@@ -525,28 +636,34 @@
     const cancelBtn = button("Cancel", "ss-btn-action", closeSettingsModal);
     saveBtn.disabled = true;
 
+    // Same markup as Stash's own dialogs (.modal > .modal-dialog > .modal-content), so the
+    // active theme styles the window exactly like any other Stash dialog.
     const modal = el(
       "div",
-      { class: "ss-modal ss-modal-narrow", role: "dialog", "aria-modal": "true", "aria-label": "Settings" },
+      { class: "modal-content ss-modal", role: "dialog", "aria-modal": "true", "aria-label": "Settings" },
       [
-        el("header", { class: "ss-header" }, [
+        el("header", { class: "modal-header ss-header" }, [
           el("div", null, [
-            el("h2", { text: "Settings" }),
+            el("h2", { class: "modal-title", text: "Settings" }),
             el("p", { class: "ss-sub", text: "Plugin “Scene Snapshots”" }),
           ]),
           el("button", { type: "button", class: "ss-close", "aria-label": "Close", text: "×", onclick: closeSettingsModal }),
         ]),
         errorEl,
         form,
-        el("footer", { class: "ss-footer" }, [cancelBtn, saveBtn]),
+        el("footer", { class: "modal-footer ss-footer" }, [cancelBtn, saveBtn]),
       ]
     );
 
-    settingsOverlay = el("div", { class: "ss-overlay ss-overlay-top" }, [modal]);
+    settingsOverlay = el("div", { class: "modal show ss-overlay ss-overlay-top" }, [
+      el("div", { class: "modal-dialog ss-dialog ss-dialog-narrow" }, [modal]),
+    ]);
+    applyTheme(settingsOverlay);
     settingsOverlay.addEventListener("mousedown", (e) => {
       if (e.target === settingsOverlay) closeSettingsModal();
     });
     document.body.appendChild(settingsOverlay);
+    applyColorScheme(settingsOverlay);
 
     const onKey = (e) => {
       if (e.key !== "Escape") return;
@@ -571,7 +688,7 @@
         input = el("input", { type: "checkbox", id: id });
         input.checked = !!value;
       } else {
-        input = el("input", { type: f.type, id: id, class: "ss-input" });
+        input = el("input", { type: f.type, id: id, class: "form-control ss-input" });
         if (f.min != null) {
           input.min = f.min;
           input.max = f.max;
@@ -646,6 +763,7 @@
   }
 
   let overlay = null;
+  let viewerOverlay = null; // large image viewer (sits above all other windows)
 
   function openModal() {
     const sceneId = currentSceneId();
@@ -664,6 +782,7 @@
       count: DEFAULT_COUNT,
       avoid: true,
       lastRange: null, // time range of the last run
+      lastRunKey: null, // range + number of the last run, to detect a plain reload
       token: { cancelled: false },
       cache: {},
       cards: new Map(),
@@ -804,15 +923,15 @@
       updateEffective();
     }
 
-    const errorEl = el("div", { class: "ss-error" });
+    const errorEl = el("div", { class: "alert alert-danger ss-error", role: "alert" });
     errorEl.style.display = "none";
     const grid = el("div", { class: "ss-grid" });
     const statusEl = el("div", { class: "ss-status", text: "Loading scene…" });
     const HINT = "Set the time range and number, then click “Load screenshots”.";
 
-    const modal = el("div", { class: "ss-modal", role: "dialog", "aria-modal": "true", "aria-label": "Screenshots" }, [
-      el("header", { class: "ss-header" }, [
-        el("div", null, [el("h2", { text: "Screenshots" }), subEl]),
+    const modal = el("div", { class: "modal-content ss-modal", role: "dialog", "aria-modal": "true", "aria-label": "Screenshots" }, [
+      el("header", { class: "modal-header ss-header" }, [
+        el("div", null, [el("h2", { class: "modal-title", text: "Screenshots" }), subEl]),
         el("button", { type: "button", class: "ss-close", "aria-label": "Close", text: "×", onclick: close }),
       ]),
       el("div", { class: "ss-toolbar" }, [
@@ -836,16 +955,22 @@
       statusEl,
     ]);
 
-    overlay = el("div", { class: "ss-overlay" }, [modal]);
+    overlay = el("div", { class: "modal show ss-overlay" }, [el("div", { class: "modal-dialog ss-dialog" }, [modal])]);
+    applyTheme(overlay);
     overlay.addEventListener("mousedown", (e) => {
       if (e.target === overlay) close();
     });
     document.body.appendChild(overlay);
+    applyColorScheme(overlay);
 
-    const onKey = (e) => e.key === "Escape" && !settingsOverlay && close();
+    const onKey = (e) => e.key === "Escape" && !settingsOverlay && !viewerOverlay && close();
     document.addEventListener("keydown", onKey);
 
     function close() {
+      if (viewerOverlay) {
+        viewerOverlay.remove();
+        viewerOverlay = null;
+      }
       closeSettingsModal();
       state.token.cancelled = true;
       document.removeEventListener("keydown", onKey);
@@ -860,10 +985,79 @@
 
     function setMsg(card, text, isError) {
       card.msg.textContent = text || "";
-      card.msg.className = "ss-msg" + (isError ? " ss-msg-error" : "");
+      card.msg.className = "ss-msg" + (isError ? " ss-msg-error text-danger" : "");
     }
 
     /* --- Cards --- */
+    /* --- Large image viewer (opens above the other windows, closes on its own) --- */
+    function openViewer(startCard) {
+      if (viewerOverlay) return;
+      const list = () => Array.from(grid.children).map((f) => f._card).filter(Boolean);
+      let current = startCard;
+
+      const img = el("img", { class: "ss-viewer-img", alt: "" });
+      const caption = el("span", { class: "ss-viewer-caption" });
+      const prevBtn = el("button", { type: "button", class: "ss-viewer-nav ss-viewer-prev", "aria-label": "Previous screenshot", text: "‹" });
+      const nextBtn = el("button", { type: "button", class: "ss-viewer-nav ss-viewer-next", "aria-label": "Next screenshot", text: "›" });
+      const closeBtn = el("button", { type: "button", class: "ss-close ss-viewer-close", "aria-label": "Close", text: "×" });
+
+      function show(card) {
+        current = card;
+        const all = list();
+        const i = all.indexOf(card);
+        img.src = card.frame.dataUrl;
+        img.alt = "Frame at " + fmtFine(card.frame.time);
+        caption.textContent =
+          (card.frame.current ? "Current · " : "") + fmtFine(card.frame.time) +
+          (all.length > 1 ? "   (" + (i + 1) + " / " + all.length + ")" : "");
+        prevBtn.style.visibility = nextBtn.style.visibility = all.length > 1 ? "visible" : "hidden";
+      }
+      function step(dir) {
+        const all = list();
+        if (all.length < 2) return;
+        const i = all.indexOf(current);
+        show(all[(i + dir + all.length) % all.length]);
+      }
+      function closeViewer() {
+        document.removeEventListener("keydown", onViewerKey, true);
+        if (viewerOverlay) viewerOverlay.remove();
+        viewerOverlay = null;
+      }
+      // Capture phase + stopImmediatePropagation: Escape and arrows only affect the viewer,
+      // the windows behind it stay open.
+      function onViewerKey(e) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          closeViewer();
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          step(e.key === "ArrowLeft" ? -1 : 1);
+        }
+      }
+
+      prevBtn.addEventListener("click", (e) => { e.stopPropagation(); step(-1); });
+      nextBtn.addEventListener("click", (e) => { e.stopPropagation(); step(1); });
+      closeBtn.addEventListener("click", closeViewer);
+      img.addEventListener("click", (e) => { e.stopPropagation(); closeViewer(); });
+
+      viewerOverlay = el(
+        "div",
+        { class: "ss-overlay ss-overlay-viewer", role: "dialog", "aria-modal": "true", "aria-label": "Screenshot" },
+        [closeBtn, prevBtn, el("div", { class: "ss-viewer-stage" }, [img]), nextBtn, caption]
+      );
+      // A click on the dark backdrop closes only the viewer
+      viewerOverlay.addEventListener("mousedown", (e) => {
+        if (e.target === viewerOverlay || e.target.classList.contains("ss-viewer-stage")) closeViewer();
+      });
+      applyTheme(viewerOverlay);
+      document.body.appendChild(viewerOverlay);
+      document.addEventListener("keydown", onViewerKey, true);
+      show(startCard);
+      closeBtn.focus();
+    }
+
     function addCard(frame, prepend) {
       const old = state.cards.get(frame.id);
       if (old) old.fig.remove();
@@ -880,7 +1074,7 @@
         if (performers.length > 1) {
           card.perfSelect = el(
             "select",
-            { class: "ss-select", "aria-label": "Choose performer" },
+            { class: "form-control form-control-sm ss-select", "aria-label": "Choose performer" },
             performers.map((p) => el("option", { value: p.id, text: p.name }))
           );
         }
@@ -889,13 +1083,24 @@
         perfRow = el("div", { class: "ss-actions" }, [card.perfSelect, card.perfBtn]);
       }
 
-      card.fig = el("figure", { class: "ss-card" + (frame.current ? " ss-card-current" : "") }, [
+      card.fig = el("figure", { class: "card ss-card" + (frame.current ? " ss-card-current" : "") }, [
         el("img", {
           src: frame.dataUrl,
           alt: "Frame at " + fmtFine(frame.time),
           width: frame.width,
           height: frame.height,
           style: "aspect-ratio: " + frame.width + " / " + frame.height,
+          class: "ss-thumb",
+          role: "button",
+          tabindex: "0",
+          title: "Click to enlarge",
+          onclick: () => openViewer(card),
+          onkeydown: (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openViewer(card);
+            }
+          },
         }),
         el("figcaption", null, [
           el("span", { class: "ss-time", text: (frame.current ? "Current · " : "") + fmtFine(frame.time) }),
@@ -904,6 +1109,7 @@
           card.msg,
         ]),
       ]);
+      card.fig._card = card;
       state.cards.set(frame.id, card);
       if (prepend) grid.insertBefore(card.fig, grid.firstChild);
       else grid.appendChild(card.fig);
@@ -1008,6 +1214,10 @@
         return;
       }
       state.lastRange = range;
+      // Same range and number as the previous run (e.g. "Reload"): propose different frames
+      const runKey = range.start.toFixed(2) + "|" + range.end.toFixed(2) + "|" + n;
+      const repeat = state.lastRunKey === runKey;
+      state.lastRunKey = runKey;
       updateEffective();
       grid.textContent = "";
       state.cards.clear();
@@ -1022,6 +1232,7 @@
           state.scene.files[0].duration,
           range,
           n,
+          repeat,
           (f) => {
             if (token.cancelled) return;
             addCard(f, false);
