@@ -2,13 +2,15 @@
 
 Scrapes many Performers at once. You choose which Scrapers are used and which fields are applied.
 
-> **Status:** Early version (0.5.4). The plugin has not yet been tested against a running Stash instance. Always start with the review before applying anything.
+> **Status:** Early version (0.8.4). The plugin has not yet been tested against a running Stash instance. Always start with the review before applying anything.
 > 
 > **Note:** This plugin was created with the help of AI (Claude by Anthropic). Review the code before use and keep a backup of your Stash database.
 
 ## Features
 
 - **One Scraper per run:** Choose either a community Scraper or a Stash-Box (e.g. StashDB). Only one Scraper is used at a time.
+- **Scraper capabilities and usable Performers:** In the Scraper selection each Scraper is labeled with what Stash reports it can do ("name search", "URL only", "Stash-Box"). Below the selection, "Reported by Stash" lists the supported lookups. For Scrapers that use URLs, the plugin also counts how many of the Performers in scope (tag and genders respected) have a URL on the Scraper's website, e.g. "42 of 310 performers in scope have a URL on this scraper's website". These are the capabilities the Scraper claims; whether a lookup really works only shows when it is used (see "not implemented" in Troubleshooting).
+- **URL lookup:** If a Scraper reports "not implemented" for the name search, or lists URL support, the plugin checks which Performers have a URL on the Scraper's website and looks them up by that URL. A result found this way is treated as a certain match (note: "Matched via URL"); no name comparison is needed.
 - **Stash ID lookup:** With a Stash-Box such as StashDB or ThePornDB selected, a Performer that already has a Stash ID for that endpoint is looked up directly by this ID instead of by name. The result is then treated as a certain match (note: "Matched via Stash ID"). If the lookup returns nothing usable, the normal name search is used.
 - **Field selection:** Image, Disambiguation, Gender, Birthdate and Death date, Ethnicity, Country, Eye and Hair color, Height, Weight, Measurements, Fake tits, Penis length, Circumcised, Career length, Tattoos, Piercings, Aliases, URLs, Tags and Details.
 - **Two modes:** Fill empty fields only (default) or overwrite existing values.
@@ -32,14 +34,14 @@ Scrapes many Performers at once. You choose which Scrapers are used and which fi
 ## Installation
 
 1. Place the folder `bulk_performer_scraper/` with these files in the Stash plugin directory (by default `plugins/` next to `config.yml`):
-   - `bulk_performer_scraper.yml`
+   - `BulkPerformerScraper.yml`
    - `bulk_performer_scraper.py`
    - `bulk_performer_scraper.js`
    - `bulk_performer_scraper.css`
 2. In Stash, click **Reload Plugins** under *Settings → Plugins*.
 3. The **Bulk Scraper** button appears above the list in the *Performers* tab. If another plugin already has a row with buttons there, the button is placed next to those buttons instead of in a row of its own (see Troubleshooting).
 
-**Requirements:** Python 3 must be callable as `python`. If you only have `python3`, change the `exec` entry in `bulk_performer_scraper.yml`. No additional Python packages are required.
+**Requirements:** Python 3 must be callable as `python`. If you only have `python3`, change the `exec` entry in `BulkPerformerScraper.yml`. No additional Python packages are required.
 
 The Scrapers you want to use must be installed beforehand (*Settings → Metadata Providers → Available Scrapers*). Stash-Boxes must be configured there with endpoint and API key.
 
@@ -110,7 +112,9 @@ If the option **Use disambiguation, birthdate and country for matching** is acti
 2. **Same-name matches:** The Performer's Birthdate (weight 3), Disambiguation (2) and Country (1) are compared with the details of the matches. For Birthdate, the shared precision counts (year, month, day). For Country, names and ISO codes are treated as equal ("United States" = "US"). The Disambiguation is compared with the match's Disambiguation, Birthdate, Country, Ethnicity as well as Hair and Eye color. The match with the best agreement wins.
 3. **Name just missed:** If the name similarity is up to 0.15 below the threshold and the Disambiguation or Birthdate clearly matches (at least 60%), the match is accepted anyway. Country alone is not sufficient.
 
-A differing value does not reject a match with a fitting name. It only lowers its rank compared to other matches. If there are several equally good matches and the details cannot decide between them (or are missing), the Performer is marked `unsure` instead of picking an arbitrary match. With the option turned off, the match with the highest name similarity is used.
+4. **Birth year differs:** If the Performer's and the match's birth years are both known and differ, a match by name or alias alone is not accepted as sure. The Performer is marked `unsure` (reason "Birth year does not match") and the match is shown under the possible matches. If the birth year is unknown on either side, this rule does not apply.
+
+A differing Disambiguation or Country does not reject a match with a fitting name. It only lowers its rank compared to other matches. If there are several equally good matches and the details cannot decide between them (or are missing), the Performer is marked `unsure` instead of picking an arbitrary match. With the option turned off, the match with the highest name similarity is used.
 
 ### Match details
 
@@ -149,6 +153,8 @@ Backups and Reports are not deleted automatically.
 | Problem | Solution |
 | --- | --- |
 | The button in the *Performers* tab sits in its own row or in an unexpected place | The plugin looks for a small row with buttons from another plugin above the list and moves its button into it. This detection is heuristic. If no such row is found (or the other plugin re-renders it), the button stays in its own row above the list. |
+| Error "This scraper cannot search Performers by name, and the Performer has no URL for its website" (e.g. with the Brazzers Scraper) | The Scraper does not offer a name search (many Scrapers only read a Performer page from a URL). The plugin remembers this and does not ask again. It then falls back to the URL lookup, but only for Performers that have a URL on the Scraper's website (e.g. a brazzers.com URL). Add such URLs to the Performers or use a Stash-Box or another Scraper with name search. Stash may still log the first refused request as an error. |
+| Many log entries like `Error [Scrape / Brazzers] Failed to search brazzersvr` / `Resource Not Found` | These messages come from the Scraper's own script, not from the plugin. Some Scrapers search several sub-sites of a network one after another and log an error for every sub-site that does not know the Performer. The plugin sends one request per lookup and stops at the first sure match (URL stored on the Performer first, then the search via Performer data, then the name search), so far fewer requests are made. The remaining entries can only be avoided by using a Scraper or Stash-Box that does not do this, or by giving the Performers a URL of the Scraper's website. |
 | The button in the *Performers* tab is missing | The plugin replaces the `FilteredPerformerList` component there. If it does not exist under this name in your Stash version, the button is not shown (error messages appear in the browser console). The page is then only reachable directly via the address `/plugin/bulk-performer-scraper`. |
 | The Task fails with a GraphQL error | Some field names differ depending on the Stash version (e.g. `career_length`). Adjust the constants `PERFORMER_FIELDS` and `SCRAPED_FIELDS` at the top of `bulk_performer_scraper.py`. |
 | Scraper list is empty | Install Scrapers (*Settings → Metadata Providers*) and reload the page. |
@@ -170,7 +176,12 @@ Backups and Reports are not deleted automatically.
 
 | File | Purpose |
 | --- | --- |
-| `bulk_performer_scraper.yml` | Plugin manifest with Tasks and UI integration |
+| `BulkPerformerScraper.yml` | Plugin manifest with Tasks and UI integration |
 | `bulk_performer_scraper.py` | Backend: scraping, mapping, Backup, restore |
 | `bulk_performer_scraper.js` | UI page with Scraper, field and option selection |
 | `bulk_performer_scraper.css` | Styles of the page |
+| `LICENSE` | MIT License |
+
+## License
+
+MIT License, see [LICENSE](LICENSE).
